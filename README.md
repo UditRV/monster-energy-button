@@ -1,53 +1,74 @@
 # Monster Energy Button 🥤🔘
 
-A physical button (ESP32 BOOT button) that automatically opens Swiggy Instamart,
-searches for "monster energy drink", and adds the top result to cart.
+A physical ESP32 BOOT button that sends a Wi-Fi request to a Python listener on your laptop. The laptop then opens Swiggy Instamart, searches for Monster Energy, and performs the configured product click.
 
 ## How it works
 
-1. `esp32_trigger/esp32_trigger.ino` runs on an ESP32. Pressing the onboard BOOT
-   button (GPIO0) sends `"TRIGGER"` over serial.
-2. `monster_finder.py` listens on the serial port (default `COM12` @ 115200 baud).
-   On receiving `TRIGGER`, it:
-   - Opens Chrome to `https://www.swiggy.com/instamart`
-   - Clicks the search bar and types "monster energy drink"
-   - Presses Enter to search
-   - Double-clicks the first product to add it to cart
+1. The ESP32 connects to the same Wi-Fi network as the laptop.
+2. Pressing the ESP32 BOOT button sends an HTTP GET request to the laptop at `http://192.168.29.101:5000/trigger`.
+3. `wifi_listener.py` receives the request and starts `search_swiggy_instamart()` from `monster_finder.py`.
+4. The Python automation opens Instamart and uses the configured screen coordinates.
+
+The ESP32 does not need to be connected to the laptop by USB during normal use. USB is still needed to upload firmware and can be used for serial debugging.
 
 ## Setup
 
-### Hardware / Firmware
-1. Open `esp32_trigger/esp32_trigger.ino` in Arduino IDE.
-2. Select Board: **ESP32 Dev Module**, Port: your ESP32's COM port.
-3. Upload the sketch.
+### 1. Configure the ESP32 Wi-Fi firmware
 
-### Python Script
-1. Install dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-2. Edit constants at the top of `monster_finder.py` if needed:
-   - `COM_PORT` — serial port of your ESP32 (default `COM12`)
-   - `SEARCH_BAR_X`, `SEARCH_BAR_Y` — screen coords of the Instamart search bar
-   - `DOUBLE_CLICK_X`, `DOUBLE_CLICK_Y` — screen coords of the first product
-3. Run:
-   ```bash
-   python monster_finder.py
-   ```
+Open `esp32_trigger.ino` in Arduino IDE and set:
 
-> ⚠️ Screen coordinates are resolution/layout-dependent. Adjust them to match
-> your display and browser window position.
+- `WIFI_SSID` to your Wi-Fi network name.
+- `WIFI_PASSWORD` to that network's password.
+- `TRIGGER_URL` to your laptop's current IPv4 address and port 5000.
+
+Example:
+
+```cpp
+const char* WIFI_SSID = "YOUR_WIFI_NAME";
+const char* WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";
+const char* TRIGGER_URL = "http://192.168.29.101:5000/trigger";
+```
+
+Do not commit real Wi-Fi credentials to a public repository. Enter them locally in Arduino IDE and do not push the credential-filled sketch.
+
+Select the correct ESP32 board and upload the sketch over USB.
+
+### 2. Set up the laptop
+
+Install dependencies:
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+Run the listener:
+
+```bash
+python wifi_listener.py
+```
+
+Keep the listener terminal open. If Windows Firewall asks, allow Python on your Private network. The laptop and ESP32 must be on the same Wi-Fi network, and the laptop IP in `TRIGGER_URL` must be current.
+
+### 3. Check the automation coordinates
+
+Open `monster_finder.py` and adjust the search/product coordinates for the laptop's screen and browser layout. UI coordinates can change with window size, page layout, and scrolling.
 
 ## Usage
 
-1. Run `monster_finder.py` (make sure Arduino IDE Serial Monitor is closed —
-   it locks the COM port).
-2. Press the BOOT button on the ESP32.
-3. Watch Chrome open, search, and add Monster Energy to your cart.
+1. Start `wifi_listener.py` on the laptop.
+2. Confirm the ESP32 connects to Wi-Fi (optional: view Arduino Serial Monitor at 115200 baud during setup).
+3. Press the ESP32 BOOT button.
+4. The laptop should receive the trigger and start the browser automation.
 
-There's a 5-second cooldown between triggers to prevent accidental double-presses.
+The listener has a five-second cooldown. Review the cart and complete any checkout/payment steps yourself.
 
-## Disclaimer
+## Troubleshooting
 
-This automates clicks/keystrokes on your own machine for personal convenience.
-Use responsibly and at your own risk — UI automation can break if page layouts change.
+- **ESP32 cannot connect:** Check the Wi-Fi name/password and confirm the network is 2.4 GHz if your ESP32 board does not support 5 GHz.
+- **Laptop not reached:** Confirm the laptop IP, that both devices are on the same network, and that Windows Firewall permits Python on the Private network.
+- **No browser action:** Confirm `wifi_listener.py` is running and that `monster_finder.py` and its dependencies are in the same project folder.
+- **Wrong clicks:** Re-record coordinates with the same browser window size and page state used during automation.
+
+## Safety
+
+This project automates browser interactions. Page changes can cause incorrect clicks. Check the selected product and cart before proceeding. Do not automate final purchase/payment confirmation.
