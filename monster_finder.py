@@ -1,52 +1,83 @@
+"""Coordinate-based Swiggy Instamart browser automation."""
+
+import logging
 import time
 
 import pyautogui
 
-# Adjust these coordinates for your display and the current Instamart layout.
+# Calibrated for one screen/browser layout. Adjust if your display changes.
 SEARCH_BAR_X = 1213
 SEARCH_BAR_Y = 203
 RESULT_DOUBLE_CLICK_X = 1074
 RESULT_DOUBLE_CLICK_Y = 825
 
+INSTAMART_URL = "https://www.swiggy.com/instamart"
+SEARCH_QUERY = "monster energy drink"
+
+# Keep PyAutoGUI's corner fail-safe enabled: move the mouse to a screen
+# corner to abort automation if something goes wrong.
+pyautogui.FAILSAFE = True
+pyautogui.PAUSE = 0.15
+
+logger = logging.getLogger("monster-button.automation")
+
+
+def _validate_coordinates():
+    """Fail early if saved coordinates are outside the current screen."""
+    width, height = pyautogui.size()
+    points = {
+        "search bar": (SEARCH_BAR_X, SEARCH_BAR_Y),
+        "result": (RESULT_DOUBLE_CLICK_X, RESULT_DOUBLE_CLICK_Y),
+    }
+
+    for label, (x, y) in points.items():
+        if not (0 <= x < width and 0 <= y < height):
+            raise ValueError(
+                f"{label} coordinate ({x}, {y}) is outside "
+                f"the current screen ({width}x{height})."
+            )
+
 
 def search_swiggy_instamart():
-    """Open Instamart, search for Monster Energy Drink, and click configured result coordinates."""
-    print("\n[ACTION] Opening Swiggy Instamart...")
+    """Open Instamart, search, then double-click the configured result position.
+
+    This is coordinate-based automation. It does not identify a product or
+    verify that the result clicked is Monster Energy.
+    """
+    _validate_coordinates()
+    logger.info("Opening Swiggy Instamart.")
 
     pyautogui.hotkey("win", "r")
     time.sleep(0.5)
-    pyautogui.write("chrome https://www.swiggy.com/instamart")
+    pyautogui.write(f"chrome {INSTAMART_URL}")
     pyautogui.press("enter")
     time.sleep(8)
 
-    print(
-        f"[CLICK] Search bar at ({SEARCH_BAR_X}, {SEARCH_BAR_Y}) "
-        "- 3 clicks with 1.5-second gaps"
+    logger.info(
+        "Focusing search field at (%s, %s).",
+        SEARCH_BAR_X,
+        SEARCH_BAR_Y,
     )
-    for click_number in range(1, 4):
-        print(f"  Click {click_number}...")
+    for click_number in range(3):
         pyautogui.click(SEARCH_BAR_X, SEARCH_BAR_Y)
-        if click_number < 3:
+        if click_number < 2:
             time.sleep(1.5)
 
     pyautogui.hotkey("ctrl", "a")
-    pyautogui.press("delete")
-    time.sleep(0.3)
-
-    query = "monster energy drink"
-    print(f"[TYPING] {query}")
-    pyautogui.write(query, interval=0.05)
-    time.sleep(0.5)
+    pyautogui.press("backspace")
+    pyautogui.write(SEARCH_QUERY, interval=0.05)
     pyautogui.press("enter")
 
-    print("[WAIT] Waiting 4 seconds for search results...")
+    logger.info("Searching for: %s", SEARCH_QUERY)
     time.sleep(4)
 
-    print(
-        f"[DOUBLE-CLICK] Result coordinates "
-        f"({RESULT_DOUBLE_CLICK_X}, {RESULT_DOUBLE_CLICK_Y})"
+    logger.info(
+        "Double-clicking configured result position (%s, %s).",
+        RESULT_DOUBLE_CLICK_X,
+        RESULT_DOUBLE_CLICK_Y,
     )
     pyautogui.doubleClick(RESULT_DOUBLE_CLICK_X, RESULT_DOUBLE_CLICK_Y)
 
-    print("[DONE] Search and configured result double-click completed.")
-    print("[MANUAL CHECK] Verify the selected item and cart in the browser.")
+    logger.info(
+        "Search sequence completed. Inspect the browser and cart manually."
+    )
